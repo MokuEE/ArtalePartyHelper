@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Artale 組隊小助手</title>
+    
+    <link rel="icon" href="ico.ico" type="image/x-icon">
+    <link rel="shortcut icon" href="ico.ico" type="image/x-icon">
+
+    <style>
+        /* 全域設定 */
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #1a1a1a;
+            font-family: "Microsoft JhengHei", sans-serif;
+            overflow: hidden;
+        }
+
+        /* 小助手本體面板 (預設主畫面樣式) */
+        .child-window {
+            background-color: #2b2b2b;
+            width: 340px;
+            max-height: 450px;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.1);
+        }
+
+        /* 標題列 */
+        .window-header {
+            background-color: #202020;
+            padding: 10px 15px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #eeeeee;
+            border-bottom: 1px solid #333;
+            user-select: none;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* 標題列上的子母畫面小按鈕 */
+        .btn-pip-icon {
+            background: transparent;
+            border: none;
+            color: #888;
+            font-size: 16px;
+            cursor: pointer;
+            padding: 0;
+            transition: color 0.2s;
+        }
+        .btn-pip-icon:hover { color: #fff; }
+
+        /* 輸入區 */
+        .input-area {
+            display: flex;
+            padding: 15px;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 8px 12px;
+            background-color: #1e1e1e;
+            border: 1px solid #444;
+            color: white;
+            border-radius: 6px;
+            font-size: 16px;
+            font-family: "Microsoft JhengHei", sans-serif;
+            font-weight: bold;
+        }
+        input[type="text"]:focus { outline: none; border-color: #3498db; }
+
+        .btn-add {
+            background-color: #2980b9;
+            color: white;
+            border: none;
+            padding: 0 16px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .btn-add:hover { background-color: #3498db; }
+
+        /* 列表區 */
+        .list-area {
+            flex: 1;
+            padding: 0 15px 15px 15px;
+            overflow-y: auto;
+        }
+
+        /* 單一玩家卡片 */
+        .player-row {
+            display: flex;
+            align-items: center;
+            background-color: #333333;
+            padding: 5px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+        }
+
+        .btn-icon {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            color: white;
+            transition: background-color 0.2s;
+        }
+
+        .btn-del { background-color: transparent; color: #e74c3c; margin-right: 5px; }
+        .btn-del:hover { background-color: #444; }
+        
+        .player-id { flex: 1; color: white; font-size: 16px; font-weight: bold; padding-left: 5px; }
+        
+        .btn-invite { background-color: #2980b9; margin-left: 5px; }
+        .btn-invite:hover { background-color: #3498db; }
+        
+        .btn-kick { background-color: #c0392b; margin-left: 5px; }
+        .btn-kick:hover { background-color: #e74c3c; }
+
+        /* 捲軸美化 */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #2b2b2b; }
+        ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #777; }
+
+        /* 複製成功的浮動提示 (Toast) */
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background-color: #2ecc71;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            opacity: 0;
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+            z-index: 9999;
+        }
+        #toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* =========================================
+           ✨ 子母畫面專屬變身樣式 (無外框模式)
+           ========================================= */
+        body.in-pip {
+            background-color: #2b2b2b !important; 
+            margin: 0; padding: 0;
+            display: flex;
+        }
+        /* 1. 隱藏標題列 */
+        body.in-pip .window-header {
+            display: none !important;
+        }
+        /* 2. 拔除圓角、陰影、寬度限制，讓內部功能撐滿視窗 */
+        body.in-pip .child-window {
+            width: 100vw !important;
+            height: 100vh !important;
+            max-height: 100vh !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background-color: transparent !important;
+        }
+        /* 3. 輸入區頂部稍微補一點空間，避免太貼齊邊緣 */
+        body.in-pip .input-area {
+            padding-top: 10px !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="main-container" style="display: flex; justify-content: center; width: 100%;">
+        
+        <div id="app-core" class="child-window">
+            <div class="window-header">
+                <span>Artale 組隊小助手</span>
+                <button id="pipBtn" class="btn-pip-icon" title="分離成永遠置頂視窗">🗗</button>
+            </div>
+            
+            <div class="input-area">
+                <input type="text" id="playerIdInput" placeholder="輸入玩家 ID">
+                <button id="addBtn" class="btn-add">新增</button>
+            </div>
+
+            <div class="list-area" id="playerList"></div>
+        </div>
+
+    </div>
+
+    <div id="toast">已複製指令！</div>
+
+    <script>
+        // --- 核心變數宣告區 ---
+        let pipWindow = null; 
+        let activePlayers = JSON.parse(localStorage.getItem('artale_players')) || [];
+        
+        // --- 綁定事件監聽 ---
+        document.getElementById('playerIdInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') addPlayer();
+        });
+        document.getElementById('addBtn').addEventListener('click', addPlayer);
+
+        // --- 核心邏輯區 ---
+        function addPlayer() {
+            const doc = pipWindow ? pipWindow.document : document;
+            const input = doc.getElementById('playerIdInput');
+            const id = input.value.trim();
+            if (!id) return;
+
+            activePlayers.push(id);
+            saveData();
+            renderList();
+            input.value = ''; 
+            input.focus(); 
+        }
+
+        function removePlayer(index) {
+            activePlayers.splice(index, 1);
+            saveData();
+            renderList();
+        }
+
+        function saveData() {
+            localStorage.setItem('artale_players', JSON.stringify(activePlayers));
+        }
+
+        function renderList() {
+            const doc = pipWindow ? pipWindow.document : document;
+            const listArea = doc.getElementById('playerList');
+            if (!listArea) return;
+            
+            listArea.innerHTML = ''; 
+
+            activePlayers.forEach((id, index) => {
+                const row = doc.createElement('div');
+                row.className = 'player-row';
+
+                const delBtn = doc.createElement('button');
+                delBtn.className = 'btn-icon btn-del';
+                delBtn.innerText = '🗑';
+                delBtn.onclick = () => removePlayer(index);
+
+                const idLabel = doc.createElement('div');
+                idLabel.className = 'player-id';
+                idLabel.innerText = id;
+
+                const inviteBtn = doc.createElement('button');
+                inviteBtn.className = 'btn-icon btn-invite';
+                inviteBtn.innerText = '＋';
+                inviteBtn.onclick = () => copyToClipboard(`/邀請組隊 ${id}`);
+
+                const kickBtn = doc.createElement('button');
+                kickBtn.className = 'btn-icon btn-kick';
+                kickBtn.innerText = '－';
+                kickBtn.onclick = () => copyToClipboard(`//踢出隊伍 ${id}`);
+
+                row.appendChild(delBtn);
+                row.appendChild(idLabel);
+                row.appendChild(inviteBtn);
+                row.appendChild(kickBtn);
+
+                listArea.appendChild(row);
+            });
+        }
+
+        function copyToClipboard(text) {
+            const currentNav = pipWindow ? pipWindow.navigator : navigator;
+            const currentDoc = pipWindow ? pipWindow.document : document;
+
+            if (currentNav.clipboard && window.isSecureContext) {
+                currentNav.clipboard.writeText(text).then(() => {
+                    showToast(`已複製: ${text}`);
+                }).catch(err => {
+                    fallbackCopyTextToClipboard(text, currentDoc);
+                });
+            } else {
+                fallbackCopyTextToClipboard(text, currentDoc);
+            }
+        }
+
+        function fallbackCopyTextToClipboard(text, doc) {
+            const textArea = doc.createElement("textarea");
+            textArea.value = text;
+            textArea.style.position = "fixed";
+            textArea.style.top = "-999px";
+            textArea.style.left = "-999px";
+            
+            doc.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                const successful = doc.execCommand('copy');
+                if (successful) showToast(`已複製: ${text}`);
+            } catch (err) {}
+            doc.body.removeChild(textArea);
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const doc = pipWindow ? pipWindow.document : document;
+            const toast = doc.getElementById('toast');
+            if (!toast) return;
+
+            toast.innerText = msg;
+            toast.classList.add('show');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        // 初始渲染
+        renderList();
+
+        // --- 子母畫面 (Document PiP) 邏輯 ---
+        const pipBtn = document.getElementById('pipBtn');
+        const appCore = document.getElementById('app-core');
+        const toastEl = document.getElementById('toast');
+
+        pipBtn.addEventListener('click', async () => {
+            if (!('documentPictureInPicture' in window)) {
+                alert('失敗：目前瀏覽器不支援「文件子母畫面」API。\n請使用最新版 Chrome 或 Edge 開啟。');
+                return;
+            }
+
+            try {
+                // 因為沒有標題列了，視窗可以再縮小一點，計算高度時減去標題列的空間 (從 180 降到 80)
+                pipWindow = await window.documentPictureInPicture.requestWindow({
+                    width: 340,
+                    height: Math.min(80 + (activePlayers.length * 48), 450)
+                });
+
+                [...document.styleSheets].forEach((styleSheet) => {
+                    try {
+                        const cssRules = [...styleSheet.cssRules].map((rule) => rule.cssText).join('');
+                        const style = document.createElement('style');
+                        style.textContent = cssRules;
+                        pipWindow.document.head.appendChild(style);
+                    } catch (e) {
+                        const link = document.createElement('link');
+                        link.rel = 'stylesheet';
+                        link.type = styleSheet.type;
+                        link.media = styleSheet.media;
+                        link.href = styleSheet.href;
+                        pipWindow.document.head.appendChild(link);
+                    }
+                });
+
+                // 核心關鍵：幫子母畫面的 body 貼上 in-pip 標籤，觸發 CSS 變身
+                pipWindow.document.body.classList.add('in-pip');
+                
+                pipWindow.document.body.appendChild(appCore);
+                pipWindow.document.body.appendChild(toastEl);
+
+                pipWindow.addEventListener('pagehide', (event) => {
+                    // 回到主畫面時，in-pip 的 CSS 標籤就失效了，標題列跟外框會自動長回來
+                    document.getElementById('main-container').appendChild(appCore);
+                    document.body.appendChild(toastEl);
+                    pipWindow = null;
+                });
+
+            } catch (error) {
+                alert('開啟子母畫面失敗！可能是被瀏覽器安全性擋下。\n詳細錯誤：' + error.message);
+            }
+        });
+    </script>
+</body>
+</html>
